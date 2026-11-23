@@ -34,15 +34,15 @@ all:
 	mkdir -p build-target/ logs/ lib/ ;	\
 	cmake -S . -B build-target --preset $(PROFILE)-buildlib-am62d-target; \
 	echo "Building XLIB DSPLIB for C7504 Target...."; \
-	bash -o pipefail -c 'cmake --build "$(BUILDDIR_TARGET)" -- -j1 2>&1' \
-	  | grep -v -- "-j1 forced in submake: resetting jobserver mode." \
+	bash -o pipefail -c 'cmake --build "$(BUILDDIR_TARGET)" -- -j$$(nproc) 2>&1' \
+	  | grep -v -- "-j[0-9]* forced in submake: resetting jobserver mode." \
 	  | tee logs/build.log ; \
 	echo "Compiling: Configuring XLIB DSPLIB for C7504 Host Emulation.."; \
 	mkdir -p build-pc/ logs/ lib/ ;	\
 	cmake -S . -B build-pc --preset $(PROFILE)-buildlib-am62d-pc; \
 	echo "Building XLIB DSPLIB for C7504 Host Emulation...."; \
-	bash -o pipefail -c 'cmake --build "$(BUILDDIR_PC)" -- -j1 2>&1' \
-	  | grep -v -- "-j1 forced in submake: resetting jobserver mode." \
+	bash -o pipefail -c 'cmake --build "$(BUILDDIR_PC)" -- -j$$(nproc) 2>&1' \
+	  | grep -v -- "-j[0-9]* forced in submake: resetting jobserver mode." \
 	  | tee logs/build.log ; \
 	echo "==========================================================================================";\
 	
