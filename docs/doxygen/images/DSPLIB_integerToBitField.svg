@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="400" viewBox="0 0 1240 400" font-family="Segoe UI, Arial, sans-serif">
+  <rect width="1240" height="400" fill="#ffffff"/>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <text x="620" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">integerToBitField: block diagram</text>
+
+  <!-- Input -->
+  <rect x="30" y="100" width="190" height="80" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="125" y="130" text-anchor="middle" font-size="15" font-weight="700" fill="#92400e">Input In</text>
+  <text x="125" y="152" text-anchor="middle" font-size="12" fill="#92400e">M &#215; N</text>
+  <text x="125" y="169" text-anchor="middle" font-size="12" fill="#92400e">(signed or unsigned)</text>
+
+  <line x1="220" y1="140" x2="268" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- 1 select bits -->
+  <rect x="270" y="90" width="230" height="100" rx="10" fill="#ccfbf1" stroke="#0d9488" stroke-width="2"/>
+  <text x="385" y="120" text-anchor="middle" font-size="15" font-weight="700" fill="#115e59">Select numBits</text>
+  <text x="385" y="144" text-anchor="middle" font-size="12.5" fill="#134e4a">keep the numBits least significant</text>
+  <text x="385" y="162" text-anchor="middle" font-size="12.5" fill="#134e4a">bits (two's complement), drop the rest</text>
+
+  <line x1="500" y1="140" x2="548" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- 2 bit order -->
+  <rect x="550" y="90" width="230" height="100" rx="10" fill="#ccfbf1" stroke="#0d9488" stroke-width="2"/>
+  <text x="665" y="120" text-anchor="middle" font-size="15" font-weight="700" fill="#115e59">Bit order</text>
+  <text x="665" y="144" text-anchor="middle" font-size="12.5" fill="#134e4a">bitOrder = 0: MSB first</text>
+  <text x="665" y="162" text-anchor="middle" font-size="12.5" fill="#134e4a">bitOrder = 1: LSB first</text>
+
+  <line x1="780" y1="140" x2="828" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- 3 concat -->
+  <rect x="830" y="90" width="190" height="100" rx="10" fill="#ccfbf1" stroke="#0d9488" stroke-width="2"/>
+  <text x="925" y="120" text-anchor="middle" font-size="15" font-weight="700" fill="#115e59">Concatenate</text>
+  <text x="925" y="144" text-anchor="middle" font-size="12.5" fill="#134e4a">bits of consecutive integers</text>
+  <text x="925" y="162" text-anchor="middle" font-size="12.5" fill="#134e4a">are laid out back to back in a row</text>
+
+  <line x1="1020" y1="140" x2="1038" y2="140" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Output -->
+  <rect x="1040" y="100" width="170" height="80" rx="10" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
+  <text x="1125" y="130" text-anchor="middle" font-size="15" font-weight="700" fill="#92400e">Output Out</text>
+  <text x="1125" y="152" text-anchor="middle" font-size="12" fill="#92400e">each integer &#8594; numBits values</text>
+  <text x="1125" y="169" text-anchor="middle" font-size="12" fill="#92400e">values in {0, 1}</text>
+
+  <!-- Example -->
+  <text x="30" y="250" font-size="14" font-weight="700" fill="#64748b">Example: numBits = 4, bitOrder = 0 (MSB first)</text>
+  <line x1="30" y1="258" x2="1210" y2="258" stroke="#cbd5e1" stroke-width="1"/>
+
+  <rect x="30" y="278" width="300" height="46" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="180" y="307" text-anchor="middle" font-size="15" fill="#92400e" font-family="Consolas, monospace">In = [ 5, -1, -8 ]</text>
+
+  <line x1="330" y1="301" x2="378" y2="301" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <rect x="380" y="278" width="560" height="46" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+  <text x="660" y="307" text-anchor="middle" font-size="15" fill="#92400e" font-family="Consolas, monospace">Out = [ 0 1 0 1 | 1 1 1 1 | 1 0 0 0 ]</text>
+
+  <text x="180" y="350" text-anchor="middle" font-size="12" fill="#64748b">5 = 0101b, -1 = 1111b, -8 = 1000b</text>
+  <text x="660" y="350" text-anchor="middle" font-size="12" fill="#64748b">each integer expands to numBits output values</text>
+</svg>

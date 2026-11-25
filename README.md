@@ -128,6 +128,7 @@ reference implementation under `test/DSPLIB_idat_gen/DSPLIB_<kernel>/` for test 
 | `DSPLIB_deinterleave` | Deinterleave data channels |
 | `DSPLIB_blk_move` | Block memory move |
 | `DSPLIB_blk_eswap` | Block endian swap |
+| `DSPLIB_integerToBitField` | Expands each integer into numBits bits, MSB or LSB first |
 
 
 ## Supported Devices

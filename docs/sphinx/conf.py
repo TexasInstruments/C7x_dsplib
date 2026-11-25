@@ -217,6 +217,7 @@ _API_GROUP_ORDER = [
         "DSPLIB_deinterleave",
         "DSPLIB_blk_move",
         "DSPLIB_blk_eswap",
+        "DSPLIB_integerToBitField",
     ]),
 ]
 
