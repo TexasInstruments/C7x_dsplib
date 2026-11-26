@@ -25,7 +25,6 @@ int main(void)
    // handles and struct for call to kernel
    DSPLIB_STATUS                     status;
    DSPLIB_integerToBitField_InitArgs kerInitArgs;
-   DSPLIB_integerToBitField_SetArgs  kerSetArgs;
    int32_t                           handleSize = DSPLIB_integerToBitField_getHandleSize(&kerInitArgs);
    DSPLIB_kernelHandle               handle     = malloc(handleSize);
 
@@ -43,10 +42,9 @@ int main(void)
    bufParamsOut.stride_y  = SAMPLES * NUM_BITS * sizeof(uint8_t);
 
    kerInitArgs.funcStyle = DSPLIB_FUNCTION_OPTIMIZED;
+   kerInitArgs.numBits   = NUM_BITS;
 
-   // numBits and bitOrder are runtime parameters, set after init (and can be changed again before any exec)
-   kerSetArgs.numBits  = NUM_BITS;
-   kerSetArgs.bitOrder = DSPLIB_INTEGERTOBITFIELD_MSB_FIRST;
+   kerInitArgs.bitOrder  = DSPLIB_INTEGERTOBITFIELD_MSB_FIRST;
 
    // check params of init
    status = DSPLIB_integerToBitField_init_checkParams(handle, &bufParamsIn, &bufParamsOut, &kerInitArgs);
@@ -54,10 +52,6 @@ int main(void)
    // init
    if (status == DSPLIB_SUCCESS)
       status = DSPLIB_integerToBitField_init(handle, &bufParamsIn, &bufParamsOut, &kerInitArgs);
-
-   // set runtime parameters
-   if (status == DSPLIB_SUCCESS)
-      status = DSPLIB_integerToBitField_set(handle, &kerSetArgs);
 
    // exec checkparams
    if (status == DSPLIB_SUCCESS)

@@ -53,7 +53,6 @@ int DSPLIB_integerToBitField_d(uint32_t *pProfile, uint8_t LevelOfFeedback)
    DSPLIB_integerToBitField_getTestParams(&prm, &test_cases);
 
    DSPLIB_integerToBitField_InitArgs kerInitArgs;
-   DSPLIB_integerToBitField_SetArgs  kerSetArgs;
 
    int32_t             handleSize = DSPLIB_integerToBitField_getHandleSize(&kerInitArgs);
    DSPLIB_kernelHandle handle     = malloc(handleSize);
@@ -82,8 +81,8 @@ int DSPLIB_integerToBitField_d(uint32_t *pProfile, uint8_t LevelOfFeedback)
          archCycles                      = 0;
          currentTestFail                 = 0;
 
-         kerSetArgs.numBits  = currPrm.numBits;
-         kerSetArgs.bitOrder = currPrm.bitOrder;
+         kerInitArgs.numBits = currPrm.numBits;
+         kerInitArgs.bitOrder = currPrm.bitOrder;
 
          bufParamsIn.data_type = currPrm.inDataType;
          bufParamsIn.dim_x     = currPrm.inSamples;
@@ -134,9 +133,6 @@ int DSPLIB_integerToBitField_d(uint32_t *pProfile, uint8_t LevelOfFeedback)
                DSPLIB_asm(" MARK 0");
                kerInitArgs.funcStyle = DSPLIB_FUNCTION_OPTIMIZED;
                status_init = DSPLIB_integerToBitField_init(handle, &bufParamsIn, &bufParamsOut, &kerInitArgs);
-               if (status_init == DSPLIB_SUCCESS) {
-                  status_init = DSPLIB_integerToBitField_set(handle, &kerSetArgs);
-               }
                DSPLIB_asm(" MARK 1");
                TI_profile_stop();
             }
@@ -189,9 +185,6 @@ int DSPLIB_integerToBitField_d(uint32_t *pProfile, uint8_t LevelOfFeedback)
 
             // initialize the kernel to use the natural C variant
             status_nat = DSPLIB_integerToBitField_init(handle, &bufParamsIn, &bufParamsOut, &kerInitArgs);
-            if (status_nat == DSPLIB_SUCCESS) {
-               status_nat = DSPLIB_integerToBitField_set(handle, &kerSetArgs);
-            }
 
             TI_profile_start(TI_PROFILE_KERNEL_CN);
             DSPLIB_asm(" MARK 8");
@@ -241,16 +234,15 @@ int DSPLIB_integerToBitField_d(uint32_t *pProfile, uint8_t LevelOfFeedback)
             pProfile[3 * tpi + 2] = (int32_t) TI_profile_get_cycles(TI_PROFILE_KERNEL_OPT_WARMWRB);
 
             DSPLIB_integerToBitField_perfEst(handle, &archCycles, &estCycles);
-            DSPLIB_integerToBitField_get(handle, &kerSetArgs);
 
             sprintf(desc, "%s generated input | inSamples = %d, inChannels = %d, numBits = %d, bitOrder = %d",
-                    testPatternString, currPrm.inSamples, currPrm.inChannels, kerSetArgs.numBits, kerSetArgs.bitOrder);
+                    testPatternString, currPrm.inSamples, currPrm.inChannels, kerInitArgs.numBits, kerInitArgs.bitOrder);
 
             // write to CSV, must happen prior to write to screen because
             // TI_profile_formula_add clears values in counters
             fprintf(fpOutputCSV, "%d, %d, %d, %d, %d, %d,%ld,%ld,%d , %d\n", currPrm.testID,
-                    DSPLIB_sizeof(currPrm.inDataType) * 8, currPrm.inSamples, currPrm.inChannels, kerSetArgs.numBits,
-                    kerSetArgs.bitOrder, estCycles, archCycles, pProfile[3 * tpi + 1], !currentTestFail);
+                    DSPLIB_sizeof(currPrm.inDataType) * 8, currPrm.inSamples, currPrm.inChannels, kerInitArgs.numBits,
+                    kerInitArgs.bitOrder, estCycles, archCycles, pProfile[3 * tpi + 1], !currentTestFail);
 
             TI_profile_add_test(testNum++, (bufParamsOut.dim_x * currPrm.inChannels), archCycles, estCycles,
                                 currentTestFail, desc);
@@ -308,8 +300,6 @@ int coverage_test_main()
    int32_t                           testNum         = 1000;
    int32_t                           currentTestFail = 0;
    DSPLIB_integerToBitField_InitArgs kerInitArgs;
-   DSPLIB_integerToBitField_SetArgs  kerSetArgs;
-   DSPLIB_integerToBitField_SetArgs  kerGetArgs;
 
    int32_t             handleSize = DSPLIB_integerToBitField_getHandleSize(&kerInitArgs);
    DSPLIB_kernelHandle handle     = malloc(handleSize);
@@ -344,8 +334,8 @@ int coverage_test_main()
       bufParamsOutTemp = bufParamsOut;
 
       kerInitArgs.funcStyle = DSPLIB_FUNCTION_NATC;
-      kerSetArgs.numBits    = numBits;
-      kerSetArgs.bitOrder   = DSPLIB_INTEGERTOBITFIELD_MSB_FIRST;
+      kerInitArgs.numBits   = numBits;
+      kerInitArgs.bitOrder  = DSPLIB_INTEGERTOBITFIELD_MSB_FIRST;
 
       switch (testNum) {
       case 1000: /* NULL handle */
@@ -381,46 +371,27 @@ int coverage_test_main()
          status_b = DSPLIB_integerToBitField_init_checkParams(handle, &bufParamsInTemp, &bufParamsOutTemp, &kerInitArgs);
          currentTestFail = ((status_a != DSPLIB_ERR_INVALID_DIMENSION) || (status_b != DSPLIB_ERR_INVALID_DIMENSION));
          break;
-      case 1005: /* invalid numBits / bitOrder in set, the previous parameters are kept */
-         status_a = DSPLIB_integerToBitField_init(handle, &bufParamsInTemp, &bufParamsOutTemp, &kerInitArgs);
-         status_b = DSPLIB_integerToBitField_set(handle, &kerSetArgs);
-         currentTestFail = ((status_a != DSPLIB_SUCCESS) || (status_b != DSPLIB_SUCCESS));
-         kerSetArgs.numBits = 9; /* more than the bits of the 8-bit type */
-         status_a = DSPLIB_integerToBitField_set(handle, &kerSetArgs);
-         kerSetArgs.numBits = 0;
-         status_b = DSPLIB_integerToBitField_set(handle, &kerSetArgs);
-         currentTestFail |= ((status_a != DSPLIB_ERR_INVALID_VALUE) || (status_b != DSPLIB_ERR_INVALID_VALUE));
-         kerSetArgs.numBits  = numBits;
-         kerSetArgs.bitOrder = 2; /* invalid bit order */
-         status_a = DSPLIB_integerToBitField_set(handle, &kerSetArgs);
-         currentTestFail |= (status_a != DSPLIB_ERR_INVALID_VALUE);
-         status_b = DSPLIB_integerToBitField_get(handle, &kerGetArgs);
-         currentTestFail |= ((status_b != DSPLIB_SUCCESS) || (kerGetArgs.numBits != (uint32_t) numBits) ||
-                             (kerGetArgs.bitOrder != (uint32_t) DSPLIB_INTEGERTOBITFIELD_MSB_FIRST));
+      case 1005: /* invalid numBits in init_checkParams / init */
+         kerInitArgs.numBits = 9; /* more than the bits of the 8-bit type */
+         status_a = DSPLIB_integerToBitField_init_checkParams(handle, &bufParamsInTemp, &bufParamsOutTemp, &kerInitArgs);
+         kerInitArgs.numBits = 0;
+         status_b = DSPLIB_integerToBitField_init_checkParams(handle, &bufParamsInTemp, &bufParamsOutTemp, &kerInitArgs);
+         currentTestFail = ((status_a != DSPLIB_ERR_INVALID_VALUE) || (status_b != DSPLIB_ERR_INVALID_VALUE));
          break;
-      case 1006: /* numBits does not fit the output buffer width given to init */
+      case 1006: /* invalid bitOrder, and numBits that does not fit the output buffer width */
+         kerInitArgs.bitOrder = 2;
+         status_a = DSPLIB_integerToBitField_init_checkParams(handle, &bufParamsInTemp, &bufParamsOutTemp, &kerInitArgs);
+         kerInitArgs.bitOrder   = DSPLIB_INTEGERTOBITFIELD_MSB_FIRST;
          bufParamsOutTemp.dim_x = inSamples * (numBits - 1);
-         status_a = DSPLIB_integerToBitField_init(handle, &bufParamsInTemp, &bufParamsOutTemp, &kerInitArgs);
-         kerSetArgs.numBits  = numBits - 1; /* fits */
-         kerSetArgs.bitOrder = DSPLIB_INTEGERTOBITFIELD_LSB_FIRST;
-         status_b = DSPLIB_integerToBitField_set(handle, &kerSetArgs);
-         currentTestFail = ((status_a != DSPLIB_SUCCESS) || (status_b != DSPLIB_SUCCESS));
-         kerSetArgs.numBits = numBits; /* does not fit */
-         status_a = DSPLIB_integerToBitField_set(handle, &kerSetArgs);
-         currentTestFail |= (status_a != DSPLIB_ERR_INVALID_DIMENSION);
+         status_b = DSPLIB_integerToBitField_init_checkParams(handle, &bufParamsInTemp, &bufParamsOutTemp, &kerInitArgs);
+         currentTestFail = ((status_a != DSPLIB_ERR_INVALID_VALUE) || (status_b != DSPLIB_ERR_INVALID_DIMENSION));
          break;
-      case 1007: /* exec and get before set, then set can be called repeatedly (runtime change) */
-         status_a = DSPLIB_integerToBitField_init(handle, &bufParamsInTemp, &bufParamsOutTemp, &kerInitArgs);
-         currentTestFail = ((status_a != DSPLIB_SUCCESS) ||
-                            (DSPLIB_integerToBitField_exec(handle, NULL, NULL) != DSPLIB_ERR_FAILURE) ||
-                            (DSPLIB_integerToBitField_get(handle, &kerGetArgs) != DSPLIB_ERR_FAILURE));
-         for (nb = 1; nb <= (uint32_t) numBits; nb++) {
-            kerSetArgs.numBits  = nb;
-            kerSetArgs.bitOrder = nb & 1U;
-            status_a            = DSPLIB_integerToBitField_set(handle, &kerSetArgs);
-            status_b            = DSPLIB_integerToBitField_get(handle, &kerGetArgs);
-            currentTestFail |= ((status_a != DSPLIB_SUCCESS) || (status_b != DSPLIB_SUCCESS) ||
-                                (kerGetArgs.numBits != nb) || (kerGetArgs.bitOrder != (nb & 1U)));
+      case 1007: /* init succeeds with every bitOrder */
+         currentTestFail = 0;
+         for (nb = 0; nb <= 1U; nb++) {
+            kerInitArgs.bitOrder = nb;
+            status_a = DSPLIB_integerToBitField_init(handle, &bufParamsInTemp, &bufParamsOutTemp, &kerInitArgs);
+            currentTestFail |= (status_a != DSPLIB_SUCCESS);
          }
          break;
 

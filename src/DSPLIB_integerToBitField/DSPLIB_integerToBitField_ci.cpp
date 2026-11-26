@@ -14,7 +14,7 @@ void DSPLIB_integerToBitField_perfEst(DSPLIB_kernelHandle handle, uint64_t *arch
    uint64_t integerToBitFieldOverheadCycles;
 
    uint32_t laneOut     = (uint32_t) c7x::element_count_of<c7x::make_full_vector<uint8_t>::type>::value;
-   uint64_t ii          = (pKerPrivArgs->setArgs.numBits > laneOut) ? 2U : 1U;
+   uint64_t ii          = (pKerPrivArgs->initArgs.numBits > laneOut) ? 2U : 1U;
    uint64_t pipeStages  = (ii == 2U) ? 4U : 7U;
    uint64_t numIter     = (uint64_t) pKerPrivArgs->numIter;
 
@@ -49,7 +49,7 @@ void DSPLIB_integerToBitField_geometry(uint32_t  dimX,
 }
 
 template <typename dataTypeIn, typename dataTypeOut>
-DSPLIB_STATUS DSPLIB_integerToBitField_init_ci(DSPLIB_kernelHandle handle, uint32_t numBits, uint32_t bitOrder)
+DSPLIB_STATUS DSPLIB_integerToBitField_init_ci(DSPLIB_kernelHandle handle)
 {
    DSPLIB_STATUS                      status       = DSPLIB_SUCCESS;
    DSPLIB_integerToBitField_PrivArgs *pKerPrivArgs = (DSPLIB_integerToBitField_PrivArgs *) handle;
@@ -61,6 +61,8 @@ DSPLIB_STATUS DSPLIB_integerToBitField_init_ci(DSPLIB_kernelHandle handle, uint3
 
    uint8_t *pBlock = pKerPrivArgs->bufPblock;
 
+   uint32_t numBits  = pKerPrivArgs->initArgs.numBits;
+   uint32_t bitOrder = pKerPrivArgs->initArgs.bitOrder;
    uint32_t laneOut  = (uint32_t) c7x::element_count_of<vecOut>::value; /* output bytes per vector */
    uint32_t eleBytes = (uint32_t) sizeof(dataTypeIn);
 
@@ -151,21 +153,21 @@ DSPLIB_STATUS DSPLIB_integerToBitField_init_ci(DSPLIB_kernelHandle handle, uint3
 }
 
 template DSPLIB_STATUS
-DSPLIB_integerToBitField_init_ci<uint8_t, uint8_t>(DSPLIB_kernelHandle handle, uint32_t numBits, uint32_t bitOrder);
+DSPLIB_integerToBitField_init_ci<uint8_t, uint8_t>(DSPLIB_kernelHandle handle);
 template DSPLIB_STATUS
-DSPLIB_integerToBitField_init_ci<uint16_t, uint8_t>(DSPLIB_kernelHandle handle, uint32_t numBits, uint32_t bitOrder);
+DSPLIB_integerToBitField_init_ci<uint16_t, uint8_t>(DSPLIB_kernelHandle handle);
 template DSPLIB_STATUS
-DSPLIB_integerToBitField_init_ci<uint32_t, uint8_t>(DSPLIB_kernelHandle handle, uint32_t numBits, uint32_t bitOrder);
+DSPLIB_integerToBitField_init_ci<uint32_t, uint8_t>(DSPLIB_kernelHandle handle);
 template DSPLIB_STATUS
-DSPLIB_integerToBitField_init_ci<uint64_t, uint8_t>(DSPLIB_kernelHandle handle, uint32_t numBits, uint32_t bitOrder);
+DSPLIB_integerToBitField_init_ci<uint64_t, uint8_t>(DSPLIB_kernelHandle handle);
 template DSPLIB_STATUS
-DSPLIB_integerToBitField_init_ci<int8_t, int8_t>(DSPLIB_kernelHandle handle, uint32_t numBits, uint32_t bitOrder);
+DSPLIB_integerToBitField_init_ci<int8_t, int8_t>(DSPLIB_kernelHandle handle);
 template DSPLIB_STATUS
-DSPLIB_integerToBitField_init_ci<int16_t, int8_t>(DSPLIB_kernelHandle handle, uint32_t numBits, uint32_t bitOrder);
+DSPLIB_integerToBitField_init_ci<int16_t, int8_t>(DSPLIB_kernelHandle handle);
 template DSPLIB_STATUS
-DSPLIB_integerToBitField_init_ci<int32_t, int8_t>(DSPLIB_kernelHandle handle, uint32_t numBits, uint32_t bitOrder);
+DSPLIB_integerToBitField_init_ci<int32_t, int8_t>(DSPLIB_kernelHandle handle);
 template DSPLIB_STATUS
-DSPLIB_integerToBitField_init_ci<int64_t, int8_t>(DSPLIB_kernelHandle handle, uint32_t numBits, uint32_t bitOrder);
+DSPLIB_integerToBitField_init_ci<int64_t, int8_t>(DSPLIB_kernelHandle handle);
 
 template <typename dataTypeIn, typename dataTypeOut>
 DSPLIB_STATUS DSPLIB_integerToBitField_exec_ci_1vec(DSPLIB_kernelHandle handle, void *restrict pIn, void *restrict pOut)
