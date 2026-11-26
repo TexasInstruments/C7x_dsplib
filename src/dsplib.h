@@ -29,6 +29,7 @@
 #include "DSPLIB_fltoq15/DSPLIB_fltoq15.h"
 #include "DSPLIB_conditionalReplace/DSPLIB_conditionalReplace.h"
 #include "DSPLIB_interleave/DSPLIB_interleave.h"
+#include "DSPLIB_integerToBitField/DSPLIB_integerToBitField.h"
 #include "DSPLIB_logicalComparator/DSPLIB_logicalComparator.h"
 #include "DSPLIB_logicalNOT/DSPLIB_logicalNOT.h"
 #include "DSPLIB_lud/DSPLIB_lud.h"
