@@ -59,12 +59,12 @@ extern "C" {
  *  | uint8_t, uint16_t, uint32_t, uint64_t | uint8_t |
  *  | int8_t, int16_t, int32_t, int64_t     | int8_t  |
  *
- * @note numBits and bitOrder are runtime parameters set with @ref DSPLIB_integerToBitField_set (see
- *       @ref DSPLIB_integerToBitField_SetArgs). They can be changed any number of times between calls of
- *       @ref DSPLIB_integerToBitField_exec. numBits must be in the range 1 to the bit width of the input data type.
+ * @note numBits and bitOrder are init parameters (see @ref DSPLIB_integerToBitField_InitArgs). numBits must be in
+ *       the range 1 to the bit width of the input data type, bitOrder must be a value of
+ *       @ref DSPLIB_integerToBitField_bitOrder.
  * @note The kernel writes (input dim_x) * numBits elements per output row. The output buffer given to
- *       @ref DSPLIB_integerToBitField_init must have the same dim_y as the input and a dim_x large enough for the
- *       largest numBits that will be set, i.e. at least (input dim_x) * numBits.
+ *       @ref DSPLIB_integerToBitField_init must have the same dim_y as the input and a dim_x of at least
+ *       (input dim_x) * numBits.
  *
  * @ingroup  DSPLIB
  */
@@ -84,17 +84,11 @@ typedef enum {
 typedef struct {
    /** @brief Variant of the function, refer to @ref DSPLIB_FUNCTION_STYLE     */
    int8_t funcStyle;
-} DSPLIB_integerToBitField_InitArgs;
-
-/**
- * @brief Structure containing the runtime parameters of the kernel, passed to @ref DSPLIB_integerToBitField_set
- */
-typedef struct {
    /** @brief Number of bits generated for every integer, 1 to bit width of the input data type. */
    uint32_t numBits;
    /** @brief Bit order, refer to @ref DSPLIB_integerToBitField_bitOrder. */
    uint32_t bitOrder;
-} DSPLIB_integerToBitField_SetArgs;
+} DSPLIB_integerToBitField_InitArgs;
 
 /**
  *  @brief        This is a query function to calculate the size of internal
@@ -110,66 +104,26 @@ int32_t DSPLIB_integerToBitField_getHandleSize(DSPLIB_integerToBitField_InitArgs
  *  @brief       This function should be called before the
  *               @ref DSPLIB_integerToBitField_exec function is called. This
  *               function takes care of any one-time operations, such as validating
- *               the buffer parameters and selecting the execution variant. The results of
- *               these operations are stored in the handle. numBits and bitOrder are not
- *               part of the init parameters, they are provided by
- *               @ref DSPLIB_integerToBitField_set.
+ *               the buffer parameters, numBits and bitOrder, selecting the execution variant (which
+ *               depends on numBits) and configuring the kernel. The results of these operations are
+ *               stored in the handle.
  *
  *  @param [in]  handle        :  Active handle to the kernel
  *  @param [in]  bufParamsIn   :  Pointer to the structure containing dimensional
  *                                information of input buffer
  *  @param [out] bufParamsOut  :  Pointer to the structure containing dimensional
  *                                information of output buffer. Its dim_x must be at least the
- *                                input dim_x times the largest numBits that will be set.
+ *                                input dim_x times numBits.
  *  @param [in]  pKerInitArgs  :  Pointer to the structure holding init parameters
  *
  *  @return      Status value indicating success or failure. Refer to @ref DSPLIB_STATUS.
  *
  *  @remarks     Application is expected to provide a valid handle.
- *               @ref DSPLIB_integerToBitField_set must be called after this function and before
- *               @ref DSPLIB_integerToBitField_exec.
  */
 DSPLIB_STATUS DSPLIB_integerToBitField_init(DSPLIB_kernelHandle                      handle,
                                             DSPLIB_bufParams2D_t                    *bufParamsIn,
                                             DSPLIB_bufParams2D_t                    *bufParamsOut,
                                             const DSPLIB_integerToBitField_InitArgs *pKerInitArgs);
-
-/**
- *  @brief       Sets the runtime parameters numBits and bitOrder used by the kernel.
- *
- *  @param [in]  handle      : Active handle to the kernel
- *  @param [in]  pKerSetArgs : Pointer to the structure holding the set parameters
- *
- *  @details     This function validates the parameters, and reconfigures the kernel (loop geometry and, for the
- *               C7x implementation, the streaming engine/address generator configuration and the bit
- *               control vectors) for the new numBits and bitOrder. It can be called any number of times
- *               between calls of @ref DSPLIB_integerToBitField_exec, which allows numBits and bitOrder to
- *               be changed at runtime.
- *               numBits must be in the range 1 to the bit width of the input data type, bitOrder must be a
- *               value of @ref DSPLIB_integerToBitField_bitOrder, and the output buffer given to
- *               @ref DSPLIB_integerToBitField_init must be large enough, i.e. its dim_x must be at least
- *               (input dim_x) * numBits. If a parameter is invalid, the error is returned and the previously
- *               set parameters are kept.
- *
- *  @return      Status value indicating success or failure. Refer to @ref DSPLIB_STATUS.
- *
- *  @remarks     Must be called after @ref DSPLIB_integerToBitField_init and before
- *               @ref DSPLIB_integerToBitField_exec. Not to be called concurrently with
- *               @ref DSPLIB_integerToBitField_exec on the same handle.
- */
-DSPLIB_STATUS DSPLIB_integerToBitField_set(DSPLIB_kernelHandle                     handle,
-                                           const DSPLIB_integerToBitField_SetArgs *pKerSetArgs);
-
-/**
- *  @brief       Retrieves the parameters last passed successfully to @ref DSPLIB_integerToBitField_set.
- *
- *  @param [in]  handle       : Active handle to the kernel
- *  @param [out] pKerSetArgs  : Pointer to the structure where the current parameters are stored
- *
- *  @return      Status value indicating success or failure. Refer to @ref DSPLIB_STATUS.
- *               DSPLIB_ERR_FAILURE is returned if @ref DSPLIB_integerToBitField_set has not been called yet.
- */
-DSPLIB_STATUS DSPLIB_integerToBitField_get(DSPLIB_kernelHandle handle, DSPLIB_integerToBitField_SetArgs *pKerSetArgs);
 
 /**
  *  @brief       This function checks the validity of the parameters passed to
@@ -222,7 +176,7 @@ DSPLIB_STATUS DSPLIB_integerToBitField_exec_checkParams(DSPLIB_kernelHandle hand
  *  @return      Status value indicating success or failure. Refer to @ref DSPLIB_STATUS.
  *
  *  @remarks     Before calling this function, application is expected to call
- *               @ref DSPLIB_integerToBitField_init and @ref DSPLIB_integerToBitField_set.
+ *               @ref DSPLIB_integerToBitField_init.
  *               This ensures resource configuration and error checks are done
  *               only once for several invocations of this function.
  */

@@ -20,8 +20,8 @@ DSPLIB_STATUS DSPLIB_integerToBitField_exec_cn(DSPLIB_kernelHandle handle, void 
    uint32_t dim_y     = pKerPrivArgs->dim_y;
    int32_t  strideIn  = pKerPrivArgs->strideIn;
    int32_t  strideOut = pKerPrivArgs->strideOut;
-   uint32_t numBits   = pKerPrivArgs->setArgs.numBits;
-   uint32_t bitOrder  = pKerPrivArgs->setArgs.bitOrder;
+   uint32_t numBits   = pKerPrivArgs->initArgs.numBits;
+   uint32_t bitOrder  = pKerPrivArgs->initArgs.bitOrder;
 
    for (uint32_t m = 0; m < dim_y; m++) {
       for (uint32_t n = 0; n < dim_x; n++) {

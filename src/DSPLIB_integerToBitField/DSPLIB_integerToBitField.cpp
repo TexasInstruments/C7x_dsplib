@@ -48,9 +48,14 @@ DSPLIB_integerToBitField_init_checkParams(DSPLIB_kernelHandle                   
    else if ((bufParamsIn->dim_x == 0) || (bufParamsIn->dim_y == 0) || (bufParamsIn->dim_y != bufParamsOut->dim_y)) {
       status = DSPLIB_ERR_INVALID_DIMENSION;
    }
-   else if (bufParamsOut->dim_x < bufParamsIn->dim_x) {
-      /* the output row must hold at least one bit per input integer, the upper limit depends on numBits,
-       * which is validated against dim_x of the output buffer in DSPLIB_integerToBitField_set */
+   else if ((pKerInitArgs->numBits < 1U) || (pKerInitArgs->numBits > (8U * DSPLIB_sizeof(bufParamsIn->data_type)))) {
+      status = DSPLIB_ERR_INVALID_VALUE;
+   }
+   else if (pKerInitArgs->bitOrder > (uint32_t) DSPLIB_INTEGERTOBITFIELD_LSB_FIRST) {
+      status = DSPLIB_ERR_INVALID_VALUE;
+   }
+   else if (bufParamsOut->dim_x < (bufParamsIn->dim_x * pKerInitArgs->numBits)) {
+      /* the output row must hold numBits bits for every input integer */
       status = DSPLIB_ERR_INVALID_DIMENSION;
    }
    else if ((bufParamsIn->stride_y < (int32_t) (bufParamsIn->dim_x * DSPLIB_sizeof(bufParamsIn->data_type))) ||
@@ -92,18 +97,24 @@ DSPLIB_STATUS DSPLIB_integerToBitField_init(DSPLIB_kernelHandle                 
 
    DSPLIB_DEBUGPRINTFN(0, "Enter DSPLIB_integerToBitField_init \n");
 
-   pKerPrivArgs->dim_x            = bufParamsIn->dim_x;
-   pKerPrivArgs->dim_y            = bufParamsIn->dim_y;
-   pKerPrivArgs->dimOut_x         = bufParamsOut->dim_x;
-   pKerPrivArgs->strideIn         = bufParamsIn->stride_y / DSPLIB_sizeof(bufParamsIn->data_type);
-   pKerPrivArgs->strideOut        = bufParamsOut->stride_y / DSPLIB_sizeof(bufParamsOut->data_type);
-   pKerPrivArgs->initArgs         = *pKerInitArgs;
-   pKerPrivArgs->dataTypeIn       = bufParamsIn->data_type;
-   pKerPrivArgs->execute          = NULL;
-   pKerPrivArgs->setArgs.numBits  = 0U;
-   pKerPrivArgs->setArgs.bitOrder = 0U;
-   pKerPrivArgs->isSet            = 0U; /* DSPLIB_integerToBitField_set has to be called before exec */
-   pKerPrivArgs->numIter          = 0U;
+   pKerPrivArgs->dim_x      = bufParamsIn->dim_x;
+   pKerPrivArgs->dim_y      = bufParamsIn->dim_y;
+   pKerPrivArgs->dimOut_x   = bufParamsOut->dim_x;
+   pKerPrivArgs->strideIn   = bufParamsIn->stride_y / DSPLIB_sizeof(bufParamsIn->data_type);
+   pKerPrivArgs->strideOut  = bufParamsOut->stride_y / DSPLIB_sizeof(bufParamsOut->data_type);
+   pKerPrivArgs->initArgs   = *pKerInitArgs;
+   pKerPrivArgs->dataTypeIn = bufParamsIn->data_type;
+   pKerPrivArgs->execute    = NULL;
+   pKerPrivArgs->numIter    = 0U;
+
+   {
+      uint32_t groupSize;
+      uint32_t numGroups;
+
+      DSPLIB_integerToBitField_geometry(pKerPrivArgs->dim_x, pKerInitArgs->numBits,
+                                        DSPLIB_sizeof(pKerPrivArgs->dataTypeIn), &groupSize, &numGroups);
+      pKerPrivArgs->numIter = pKerPrivArgs->dim_y * numGroups;
+   }
 
    if (pKerInitArgs->funcStyle == DSPLIB_FUNCTION_NATC) {
       switch (pKerPrivArgs->dataTypeIn) {
@@ -136,128 +147,57 @@ DSPLIB_STATUS DSPLIB_integerToBitField_init(DSPLIB_kernelHandle                 
          break;
       }
    }
-
-   return status;
-}
-
-DSPLIB_STATUS DSPLIB_integerToBitField_set(DSPLIB_kernelHandle                     handle,
-                                           const DSPLIB_integerToBitField_SetArgs *pKerSetArgs)
-{
-   DSPLIB_STATUS status = DSPLIB_SUCCESS;
-
-   DSPLIB_DEBUGPRINTFN(0, "Enter DSPLIB_integerToBitField_set \n");
-
-   DSPLIB_integerToBitField_PrivArgs *pKerPrivArgs = (DSPLIB_integerToBitField_PrivArgs *) handle;
-
-   if ((handle == NULL) || (pKerSetArgs == NULL)) {
-      status = DSPLIB_ERR_NULL_POINTER;
-   }
-   else if ((pKerSetArgs->numBits < 1U) || (pKerSetArgs->numBits > (8U * DSPLIB_sizeof(pKerPrivArgs->dataTypeIn))) ||
-            (pKerSetArgs->bitOrder > (uint32_t) DSPLIB_INTEGERTOBITFIELD_LSB_FIRST)) {
-      status = DSPLIB_ERR_INVALID_VALUE;
-   }
-   else if (pKerPrivArgs->dimOut_x < (pKerPrivArgs->dim_x * pKerSetArgs->numBits)) {
-      /* the output buffer given to init cannot hold numBits bits for every input integer */
-      status = DSPLIB_ERR_INVALID_DIMENSION;
-   }
    else {
-      const uint32_t numBits  = pKerSetArgs->numBits;
-      const uint32_t bitOrder = pKerSetArgs->bitOrder;
+      /* the execution variant depends on numBits: one output vector per group if the output of one integer
+       * (numBits bytes) fits one output vector, else two output vectors per group */
+      const uint32_t laneOut = (uint32_t) c7x::element_count_of<c7x::make_full_vector<uint8_t>::type>::value;
+      const bool     twoVec  = (pKerInitArgs->numBits > laneOut);
 
-      if (pKerPrivArgs->initArgs.funcStyle != DSPLIB_FUNCTION_NATC) {
-         /* the execution variant depends on numBits: one output vector per group if the output of one integer
-          * (numBits bytes) fits one output vector, else two output vectors per group */
-         const uint32_t laneOut = (uint32_t) c7x::element_count_of<c7x::make_full_vector<uint8_t>::type>::value;
-         const bool     twoVec  = (numBits > laneOut);
-         pFxnDSPLIB_integerToBitField_exec execNew = NULL;
-
-         /* regenerate the SE/SA templates and the byte control vectors; the handle is unchanged on failure */
-         switch (pKerPrivArgs->dataTypeIn) {
-         case DSPLIB_UINT8:
-            status  = DSPLIB_integerToBitField_init_ci<uint8_t, uint8_t>(handle, numBits, bitOrder);
-            execNew = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<uint8_t, uint8_t>
-                             : DSPLIB_integerToBitField_exec_ci_1vec<uint8_t, uint8_t>;
-            break;
-         case DSPLIB_UINT16:
-            status  = DSPLIB_integerToBitField_init_ci<uint16_t, uint8_t>(handle, numBits, bitOrder);
-            execNew = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<uint16_t, uint8_t>
-                             : DSPLIB_integerToBitField_exec_ci_1vec<uint16_t, uint8_t>;
-            break;
-         case DSPLIB_UINT32:
-            status  = DSPLIB_integerToBitField_init_ci<uint32_t, uint8_t>(handle, numBits, bitOrder);
-            execNew = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<uint32_t, uint8_t>
-                             : DSPLIB_integerToBitField_exec_ci_1vec<uint32_t, uint8_t>;
-            break;
-         case DSPLIB_UINT64:
-            status  = DSPLIB_integerToBitField_init_ci<uint64_t, uint8_t>(handle, numBits, bitOrder);
-            execNew = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<uint64_t, uint8_t>
-                             : DSPLIB_integerToBitField_exec_ci_1vec<uint64_t, uint8_t>;
-            break;
-         case DSPLIB_INT8:
-            status  = DSPLIB_integerToBitField_init_ci<int8_t, int8_t>(handle, numBits, bitOrder);
-            execNew = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<int8_t, int8_t>
-                             : DSPLIB_integerToBitField_exec_ci_1vec<int8_t, int8_t>;
-            break;
-         case DSPLIB_INT16:
-            status  = DSPLIB_integerToBitField_init_ci<int16_t, int8_t>(handle, numBits, bitOrder);
-            execNew = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<int16_t, int8_t>
-                             : DSPLIB_integerToBitField_exec_ci_1vec<int16_t, int8_t>;
-            break;
-         case DSPLIB_INT32:
-            status  = DSPLIB_integerToBitField_init_ci<int32_t, int8_t>(handle, numBits, bitOrder);
-            execNew = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<int32_t, int8_t>
-                             : DSPLIB_integerToBitField_exec_ci_1vec<int32_t, int8_t>;
-            break;
-         case DSPLIB_INT64:
-            status  = DSPLIB_integerToBitField_init_ci<int64_t, int8_t>(handle, numBits, bitOrder);
-            execNew = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<int64_t, int8_t>
-                             : DSPLIB_integerToBitField_exec_ci_1vec<int64_t, int8_t>;
-            break;
-         default:
-            status = DSPLIB_ERR_INVALID_TYPE;
-            break;
-         }
-
-         if (status == DSPLIB_SUCCESS) {
-            pKerPrivArgs->execute = execNew;
-         }
-      }
-      if ((status == DSPLIB_SUCCESS) && (pKerPrivArgs->initArgs.funcStyle == DSPLIB_FUNCTION_NATC)) {
-         uint32_t groupSize;
-         uint32_t numGroups;
-
-         /* C7x: numIter is set by init_ci; natural C: compute it here for DSPLIB_integerToBitField_perfEst */
-         DSPLIB_integerToBitField_geometry(pKerPrivArgs->dim_x, numBits, DSPLIB_sizeof(pKerPrivArgs->dataTypeIn),
-                                           &groupSize, &numGroups);
-         pKerPrivArgs->numIter = pKerPrivArgs->dim_y * numGroups;
-      }
-
-      if (status == DSPLIB_SUCCESS) {
-         pKerPrivArgs->setArgs.numBits  = numBits;
-         pKerPrivArgs->setArgs.bitOrder = bitOrder;
-         pKerPrivArgs->isSet            = 1U;
-      }
-   }
-
-   return status;
-}
-
-DSPLIB_STATUS DSPLIB_integerToBitField_get(DSPLIB_kernelHandle handle, DSPLIB_integerToBitField_SetArgs *pKerSetArgs)
-{
-   DSPLIB_STATUS status = DSPLIB_SUCCESS;
-
-   if ((handle == NULL) || (pKerSetArgs == NULL)) {
-      status = DSPLIB_ERR_NULL_POINTER;
-   }
-   else {
-      DSPLIB_integerToBitField_PrivArgs *pKerPrivArgs = (DSPLIB_integerToBitField_PrivArgs *) handle;
-
-      if (pKerPrivArgs->isSet == 0U) {
-         status = DSPLIB_ERR_FAILURE;
-      }
-      else {
-         pKerSetArgs->numBits  = pKerPrivArgs->setArgs.numBits;
-         pKerSetArgs->bitOrder = pKerPrivArgs->setArgs.bitOrder;
+      /* select the execution function and generate the SE/SA templates and the byte control vectors */
+      switch (pKerPrivArgs->dataTypeIn) {
+      case DSPLIB_UINT8:
+         pKerPrivArgs->execute = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<uint8_t, uint8_t>
+                                        : DSPLIB_integerToBitField_exec_ci_1vec<uint8_t, uint8_t>;
+         status                = DSPLIB_integerToBitField_init_ci<uint8_t, uint8_t>(handle);
+         break;
+      case DSPLIB_UINT16:
+         pKerPrivArgs->execute = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<uint16_t, uint8_t>
+                                        : DSPLIB_integerToBitField_exec_ci_1vec<uint16_t, uint8_t>;
+         status                = DSPLIB_integerToBitField_init_ci<uint16_t, uint8_t>(handle);
+         break;
+      case DSPLIB_UINT32:
+         pKerPrivArgs->execute = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<uint32_t, uint8_t>
+                                        : DSPLIB_integerToBitField_exec_ci_1vec<uint32_t, uint8_t>;
+         status                = DSPLIB_integerToBitField_init_ci<uint32_t, uint8_t>(handle);
+         break;
+      case DSPLIB_UINT64:
+         pKerPrivArgs->execute = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<uint64_t, uint8_t>
+                                        : DSPLIB_integerToBitField_exec_ci_1vec<uint64_t, uint8_t>;
+         status                = DSPLIB_integerToBitField_init_ci<uint64_t, uint8_t>(handle);
+         break;
+      case DSPLIB_INT8:
+         pKerPrivArgs->execute = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<int8_t, int8_t>
+                                        : DSPLIB_integerToBitField_exec_ci_1vec<int8_t, int8_t>;
+         status                = DSPLIB_integerToBitField_init_ci<int8_t, int8_t>(handle);
+         break;
+      case DSPLIB_INT16:
+         pKerPrivArgs->execute = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<int16_t, int8_t>
+                                        : DSPLIB_integerToBitField_exec_ci_1vec<int16_t, int8_t>;
+         status                = DSPLIB_integerToBitField_init_ci<int16_t, int8_t>(handle);
+         break;
+      case DSPLIB_INT32:
+         pKerPrivArgs->execute = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<int32_t, int8_t>
+                                        : DSPLIB_integerToBitField_exec_ci_1vec<int32_t, int8_t>;
+         status                = DSPLIB_integerToBitField_init_ci<int32_t, int8_t>(handle);
+         break;
+      case DSPLIB_INT64:
+         pKerPrivArgs->execute = twoVec ? DSPLIB_integerToBitField_exec_ci_2vec<int64_t, int8_t>
+                                        : DSPLIB_integerToBitField_exec_ci_1vec<int64_t, int8_t>;
+         status                = DSPLIB_integerToBitField_init_ci<int64_t, int8_t>(handle);
+         break;
+      default:
+         status = DSPLIB_ERR_INVALID_TYPE;
+         break;
       }
    }
 
@@ -272,8 +212,8 @@ DSPLIB_STATUS DSPLIB_integerToBitField_exec(DSPLIB_kernelHandle handle, void *re
 
    DSPLIB_integerToBitField_PrivArgs *pKerPrivArgs = (DSPLIB_integerToBitField_PrivArgs *) handle;
 
-   if ((pKerPrivArgs->execute == NULL) || (pKerPrivArgs->isSet == 0U)) {
-      /* DSPLIB_integerToBitField_init or DSPLIB_integerToBitField_set has not been called successfully */
+   if (pKerPrivArgs->execute == NULL) {
+      /* DSPLIB_integerToBitField_init has not been called successfully */
       status = DSPLIB_ERR_FAILURE;
    }
    else {

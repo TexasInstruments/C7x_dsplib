@@ -282,7 +282,7 @@ EXAMPLE_RECURSIVE      = YES
 
 # The legacy images/ dir was not carried over; point at the existing html/
 # assets dir so Doxygen does not warn about an unreadable image path.
-IMAGE_PATH             = @DOXYGEN_SRC_DOCS@/doxygen/html
+IMAGE_PATH             = @DOXYGEN_SRC_DOCS@/doxygen/html @DOXYGEN_SRC_DOCS@/doxygen/images
 
 INPUT_FILTER           =
 

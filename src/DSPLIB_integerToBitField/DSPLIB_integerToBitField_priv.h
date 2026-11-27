@@ -60,23 +60,22 @@ void DSPLIB_integerToBitField_geometry(uint32_t  dimX,
 
 /*!
  *  @brief Initialization function for the C7x implementation. Called from
- *         @ref DSPLIB_integerToBitField_set. The streaming-engine configuration
- *         and the control vectors depend on numBits and bitOrder.
+ *         @ref DSPLIB_integerToBitField_init. The streaming-engine configuration
+ *         and the control vectors depend on the numBits and bitOrder given to
+ *         @ref DSPLIB_integerToBitField_init (stored in the init arguments of the handle).
  *         The execution variant (@ref DSPLIB_integerToBitField_exec_ci_1vec if one integer's output
  *         (numBits bytes) fits one output vector, otherwise @ref DSPLIB_integerToBitField_exec_ci_2vec)
- *         is selected by @ref DSPLIB_integerToBitField_set.
+ *         is selected by @ref DSPLIB_integerToBitField_init.
  *
  *  @tparam dataTypeIn   : Element type of the input buffer
  *  @tparam dataTypeOut  : Element type of the output buffer (int8_t for signed input, uint8_t for unsigned input)
  *
  *  @param [in]  handle       : Active handle to the kernel
- *  @param [in]  numBits      : Validated number of bits per integer
- *  @param [in]  bitOrder     : Validated bit order
  *
  *  @return      Status value indicating success or failure. Refer to @ref DSPLIB_STATUS.
  */
 template <typename dataTypeIn, typename dataTypeOut>
-extern DSPLIB_STATUS DSPLIB_integerToBitField_init_ci(DSPLIB_kernelHandle handle, uint32_t numBits, uint32_t bitOrder);
+extern DSPLIB_STATUS DSPLIB_integerToBitField_init_ci(DSPLIB_kernelHandle handle);
 
 /*!
  *  @brief Main execution function for the C7x implementation of the kernel.
@@ -125,7 +124,7 @@ DSPLIB_integerToBitField_exec_ci_2vec(DSPLIB_kernelHandle handle, void *restrict
  *         the declaration of @ref DSPLIB_integerToBitField_exec.
  *
  *  @details For every input integer, numBits bits are written to the output row, MSB first or LSB first
- *           according to the bitOrder given to @ref DSPLIB_integerToBitField_set.
+ *           according to the bitOrder given to @ref DSPLIB_integerToBitField_init.
  *
  *  @tparam dataTypeIn   : Element type of the input buffer
  *  @tparam dataTypeOut  : Element type of the output buffer
@@ -153,12 +152,9 @@ typedef struct {
    int32_t  strideIn;   /**< \brief Stride in Y dimension in elements of input. */
    int32_t  strideOut;  /**< \brief Stride in Y dimension in elements of output. */
    uint32_t dataTypeIn; /**< \brief Data type of input, copied from the buffer parameters. */
-   uint32_t isSet;      /**< \brief 1 once DSPLIB_integerToBitField_set has succeeded, else 0. */
    uint32_t numIter;    /**< \brief Loop trip count of the C7x kernel (dim_y * groups per row). */
    /*! @brief Init arguments, copied in DSPLIB_integerToBitField_init */
    DSPLIB_integerToBitField_InitArgs initArgs;
-   /*! @brief Set arguments from the last successful DSPLIB_integerToBitField_set call */
-   DSPLIB_integerToBitField_SetArgs setArgs;
    /*! @brief Buffer to save SE & SA configuration parameters and the byte control vectors */
    uint8_t bufPblock[DSPLIB_INTEGERTOBITFIELD_PBLOCK_SIZE];
 } DSPLIB_integerToBitField_PrivArgs;
